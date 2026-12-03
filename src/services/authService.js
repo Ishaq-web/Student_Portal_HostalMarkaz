@@ -4,8 +4,26 @@
  * secure HTTP-only cookies / tokens. Students can only access their own records.
  */
 
-import { AUTH_STORAGE_KEY, DEMO_ACCOUNTS } from '../data/studentDemo'
+import {
+  AUTH_STORAGE_KEY,
+  DEMO_ACCOUNTS,
+  PROFILE_OVERRIDES_STORAGE_KEY,
+} from '../data/studentDemo'
 import { APP_ROLE, ROLES } from '../constants/roles'
+
+const EDITABLE_PROFILE_FIELDS = [
+  'fullName',
+  'email',
+  'phone',
+  'fatherName',
+  'guardianName',
+  'guardianPhone',
+  'relationship',
+  'emergencyContact',
+  'permanentAddress',
+  'city',
+  'profilePicture',
+]
 
 export const CREDENTIALS_STORAGE_KEY = 'hostel-markaz-student-credentials-v1'
 export const RESET_STORAGE_KEY = 'hostel-markaz-student-reset-v1'
@@ -29,18 +47,97 @@ function saveCredentialOverrides(map) {
   localStorage.setItem(CREDENTIALS_STORAGE_KEY, JSON.stringify(map))
 }
 
+function getProfileOverrides() {
+  return readJson(PROFILE_OVERRIDES_STORAGE_KEY, {})
+}
+
+function saveProfileOverrides(map) {
+  localStorage.setItem(PROFILE_OVERRIDES_STORAGE_KEY, JSON.stringify(map))
+}
+
+function applyProfileOverrides(profile, studentId) {
+  if (!profile) return profile
+  const override = getProfileOverrides()[studentId] || {}
+  return { ...profile, ...override }
+}
+
+const ADMIN_STUDENTS_STORAGE_KEY = 'hostel-markaz-admin-students'
+
+function profileFromAdminStudent(student) {
+  return {
+    id: student.id,
+    fullName: student.fullName || '',
+    fatherName: student.fatherName || '',
+    gender: student.gender || '',
+    dateOfBirth: student.dateOfBirth || '',
+    cnic: student.cnic || '',
+    email: student.email || '',
+    phone: student.phone || '',
+    permanentAddress: student.permanentAddress || '',
+    city: student.city || '',
+    guardianName: student.guardianName || '',
+    relationship: student.relationship || '',
+    guardianPhone: student.guardianPhone || '',
+    institution: student.institution || '',
+    department: student.department || '',
+    degree: student.degree || '',
+    registrationNumber: student.registrationNumber || '',
+    academicSession: student.academicSession || '',
+    admissionDate: student.admissionDate || '',
+    profilePicture: student.profilePicture || '',
+    hostelName: student.hostelName || '',
+    hostelCity: '',
+    roomNumber: student.roomNumber || '',
+    bedNumber: student.bedNumber || '',
+    roomType: student.accommodationType || '',
+    allocationDate: student.admissionDate || '',
+    monthlyFee: Number(student.monthlyFee || 0),
+    securityDeposit: Number(student.securityDeposit || 0),
+    totalPaid: Number(student.initialPayment || 0),
+    remainingBalance: Number(student.remainingBalance || 0),
+    feeStatus: student.feeStatus || 'Unpaid',
+    paymentDueDate: student.paymentDueDate || '',
+  }
+}
+
+function resolveAdminStudentAccount(studentId) {
+  const id = String(studentId || '').trim().toUpperCase()
+  try {
+    const raw = localStorage.getItem(ADMIN_STUDENTS_STORAGE_KEY)
+    if (!raw) return null
+    const list = JSON.parse(raw)
+    if (!Array.isArray(list)) return null
+    const student = list.find(
+      (item) => String(item.studentId || '').trim().toUpperCase() === id,
+    )
+    if (!student || !student.password) return null
+    const overrides = getCredentialOverrides()[student.studentId] || {}
+    return {
+      studentId: student.studentId,
+      password: overrides.password ?? student.password,
+      mustChangePassword: overrides.mustChangePassword ?? false,
+      profile: applyProfileOverrides(profileFromAdminStudent(student), student.studentId),
+    }
+  } catch {
+    return null
+  }
+}
+
 function resolveAccount(studentId) {
   const id = String(studentId || '').trim().toUpperCase()
   const base = DEMO_ACCOUNTS.find((item) => item.studentId.toUpperCase() === id)
-  if (!base) return null
-
-  const overrides = getCredentialOverrides()[base.studentId] || {}
-  return {
-    ...base,
-    password: overrides.password ?? base.password,
-    mustChangePassword:
-      overrides.mustChangePassword ?? Boolean(base.mustChangePassword),
+  if (base) {
+    const overrides = getCredentialOverrides()[base.studentId] || {}
+    return {
+      ...base,
+      profile: applyProfileOverrides(base.profile, base.studentId),
+      password: overrides.password ?? base.password,
+      mustChangePassword:
+        overrides.mustChangePassword ?? Boolean(base.mustChangePassword),
+    }
   }
+
+  return resolveAdminStudentAccount(id)
 }
 
 export function getStoredSession() {
@@ -214,4 +311,52 @@ export function completeFirstLoginPasswordChange({ newPassword, confirmPassword 
 
 export function assertOwnRecord(session, recordOwnerId) {
   return Boolean(session?.profileId && session.profileId === recordOwnerId)
+}
+
+function isValidEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim())
+}
+
+/**
+ * Demo-only profile update for the logged-in student.
+ * Persists editable fields in profile overrides + session.
+ * Does not change Student ID, room, admission date, dues, or payments.
+ */
+export function updateStudentProfile(patch = {}) {
+  const session = getStoredSession()
+  if (!session?.profile || !session.studentId) {
+    return { ok: false, error: 'Not authenticated' }
+  }
+
+  const nextPatch = {}
+  EDITABLE_PROFILE_FIELDS.forEach((key) => {
+    if (Object.prototype.hasOwnProperty.call(patch, key)) {
+      nextPatch[key] = typeof patch[key] === 'string' ? patch[key].trim() : patch[key]
+    }
+  })
+
+  if (!nextPatch.fullName) {
+    return { ok: false, error: 'Full name is required', field: 'fullName' }
+  }
+  if (!nextPatch.email || !isValidEmail(nextPatch.email)) {
+    return { ok: false, error: 'Enter a valid email address', field: 'email' }
+  }
+  if (!nextPatch.phone) {
+    return { ok: false, error: 'Phone number is required', field: 'phone' }
+  }
+
+  const overrides = getProfileOverrides()
+  const previous = overrides[session.studentId] || {}
+  overrides[session.studentId] = { ...previous, ...nextPatch }
+  saveProfileOverrides(overrides)
+
+  const nextSession = {
+    ...session,
+    profile: {
+      ...session.profile,
+      ...nextPatch,
+    },
+  }
+  saveSession(nextSession)
+  return { ok: true, session: nextSession }
 }

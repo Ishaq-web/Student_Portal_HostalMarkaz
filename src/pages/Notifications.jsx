@@ -1,22 +1,42 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import SectionList from '../components/common/SectionList'
 import StatusBadge from '../components/common/StatusBadge'
 import { useAuth } from '../context/AuthContext'
-import { formatDate, loadNotifications } from '../services/studentPortalService'
+import { ANNOUNCEMENTS_EVENT } from '../services/announcementService'
+import { formatDate, loadStudentInbox } from '../services/studentPortalService'
+
+const FEE_REMINDER_EVENT = 'hostel-markaz-fee-reminders-updated'
+const STUDENT_NOTIFICATIONS_EVENT = 'hostel-markaz-student-notifications-updated'
 
 export default function Notifications() {
   const { user } = useAuth()
   const { search = '' } = useOutletContext() || {}
   const [selected, setSelected] = useState(null)
+  const [tick, setTick] = useState(0)
 
-  const notifications = useMemo(() => loadNotifications(user.id), [user.id])
+  useEffect(() => {
+    const refresh = () => setTick((value) => value + 1)
+    window.addEventListener(ANNOUNCEMENTS_EVENT, refresh)
+    window.addEventListener(FEE_REMINDER_EVENT, refresh)
+    window.addEventListener(STUDENT_NOTIFICATIONS_EVENT, refresh)
+    window.addEventListener('storage', refresh)
+    return () => {
+      window.removeEventListener(ANNOUNCEMENTS_EVENT, refresh)
+      window.removeEventListener(FEE_REMINDER_EVENT, refresh)
+      window.removeEventListener(STUDENT_NOTIFICATIONS_EVENT, refresh)
+      window.removeEventListener('storage', refresh)
+    }
+  }, [])
+
+  const notifications = useMemo(() => loadStudentInbox(user), [user, tick])
 
   const rows = useMemo(
     () =>
       notifications.map((item, index) => ({
         ...item,
-        displayId: `NTF-${String(index + 1).padStart(3, '0')}`,
+        displayId:
+          item.announcementCode || `NTF-${String(index + 1).padStart(3, '0')}`,
         typeLabel: item.type
           ? item.type.charAt(0).toUpperCase() + item.type.slice(1)
           : 'Update',
@@ -33,7 +53,7 @@ export default function Notifications() {
           Notifications
         </h1>
         <p className="mt-[10px] text-[13px] text-[#667085]">
-          Fee reminders, announcements, and complaint updates for your account.
+          Fee reminders, hostel announcements, and complaint updates for your account.
         </p>
       </div>
 
@@ -41,7 +61,7 @@ export default function Notifications() {
         title="Notifications List"
         rows={rows}
         search={search}
-        searchKeys={['displayId', 'title', 'message', 'typeLabel', 'status']}
+        searchKeys={['displayId', 'title', 'message', 'typeLabel', 'status', 'category']}
         emptyText="No notifications found"
         minWidth="980px"
         onView={setSelected}
@@ -65,7 +85,11 @@ export default function Notifications() {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-[22px] font-bold text-[#121212]">Notification Details</h2>
+                <h2 className="text-[22px] font-bold text-[#121212]">
+                  {selected.source === 'admin-announcement'
+                    ? 'Announcement Details'
+                    : 'Notification Details'}
+                </h2>
                 <p className="mt-[8px] text-[13px] text-[#667085]">{selected.displayId}</p>
               </div>
               <StatusBadge status={selected.status} />
@@ -79,6 +103,14 @@ export default function Notifications() {
                 <p className="text-[12px] text-[#98A2B3]">Message</p>
                 <p className="mt-[8px] text-[14px] font-semibold text-[#121212]">{selected.message}</p>
               </div>
+              {selected.category ? (
+                <div>
+                  <p className="text-[12px] text-[#98A2B3]">Category</p>
+                  <p className="mt-[8px] text-[14px] font-semibold text-[#121212]">
+                    {selected.category}
+                  </p>
+                </div>
+              ) : null}
               <div>
                 <p className="text-[12px] text-[#98A2B3]">Type</p>
                 <p className="mt-[8px] text-[14px] font-semibold text-[#121212]">

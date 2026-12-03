@@ -1,18 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AppToast from '../components/common/AppToast'
 import ConfirmModal from '../components/common/ConfirmModal'
 import { APP_ROUTES } from '../constants/navigation'
 import { useAuth } from '../context/AuthContext'
-import { changePassword } from '../services/authService'
-import { loadSettings, saveSettings } from '../services/studentPortalService'
+import { changePassword, updateStudentProfile } from '../services/authService'
+import { getInitials, loadSettings, saveSettings } from '../services/studentPortalService'
 
 const inputClass =
   'h-[46px] w-full rounded-full border border-[#D0D5DD] bg-white px-[18px] text-[13px] font-medium text-[#121212] outline-none transition-colors placeholder:text-[#98A2B3] focus:border-[#00265C]'
 
 export default function Settings() {
-  const { user, session, logout } = useAuth()
+  const { user, session, logout, setSession } = useAuth()
   const navigate = useNavigate()
+  const fileInputRef = useRef(null)
   const [settings, setSettings] = useState(() => loadSettings(user.id))
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: '',
@@ -22,6 +23,8 @@ export default function Settings() {
   const [errors, setErrors] = useState({})
   const [toast, setToast] = useState(null)
   const [logoutOpen, setLogoutOpen] = useState(false)
+  const [photoError, setPhotoError] = useState('')
+  const [photoSaving, setPhotoSaving] = useState(false)
 
   useEffect(() => {
     if (!toast) return undefined
@@ -34,6 +37,52 @@ export default function Settings() {
     setSettings(next)
     saveSettings(user.id, next)
     setToast({ id: Date.now(), message: 'Preferences updated', type: 'success' })
+  }
+
+  const handleProfilePhoto = (event) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setPhotoError('')
+
+    if (!file.type.startsWith('image/')) {
+      setPhotoError('Select an image file')
+      return
+    }
+    if (file.size > 1.5 * 1024 * 1024) {
+      setPhotoError('Image must be under 1.5MB')
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onload = () => {
+      setPhotoSaving(true)
+      try {
+        const result = updateStudentProfile({
+          fullName: user.fullName || '',
+          email: user.email || '',
+          phone: user.phone || '',
+          fatherName: user.fatherName || '',
+          guardianName: user.guardianName || '',
+          guardianPhone: user.guardianPhone || '',
+          emergencyContact: user.emergencyContact || user.guardianPhone || '',
+          relationship: user.relationship || '',
+          permanentAddress: user.permanentAddress || '',
+          city: user.city || '',
+          profilePicture: String(reader.result || ''),
+        })
+        if (!result.ok) {
+          setPhotoError(result.error || 'Could not update photo')
+          setToast({ id: Date.now(), message: result.error || 'Could not update photo', type: 'error' })
+          return
+        }
+        setSession(result.session)
+        setToast({ id: Date.now(), message: 'Profile photo updated', type: 'success' })
+      } finally {
+        setPhotoSaving(false)
+        if (fileInputRef.current) fileInputRef.current.value = ''
+      }
+    }
+    reader.readAsDataURL(file)
   }
 
   const handlePasswordSubmit = (event) => {
@@ -80,6 +129,44 @@ export default function Settings() {
           Manage your account information and preferences.
         </p>
       </div>
+
+      <section className="mb-[16px] rounded-[24px] bg-white px-[22px] py-[22px] font-syne shadow-[0_8px_24px_rgba(16,24,40,0.06)]">
+        <h2 className="text-[18px] font-semibold text-[#121212]">Profile Photo</h2>
+        <div className="mt-[18px] flex flex-col gap-4 sm:flex-row sm:items-center">
+          {user.profilePicture ? (
+            <img
+              src={user.profilePicture}
+              alt=""
+              className="h-[72px] w-[72px] rounded-full object-cover"
+            />
+          ) : (
+            <span className="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-[#00265C] text-[18px] font-semibold text-white">
+              {getInitials(user.fullName)}
+            </span>
+          )}
+          <div className="min-w-0">
+            <p className="text-[13px] text-[#667085]">
+              Choose a clear photo for your student profile. Max size 1.5MB.
+            </p>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleProfilePhoto}
+            />
+            <button
+              type="button"
+              disabled={photoSaving}
+              onClick={() => fileInputRef.current?.click()}
+              className="mt-[12px] inline-flex h-[42px] items-center rounded-full border border-[#E6EAF0] bg-white px-[18px] text-[13px] font-semibold text-[#344054] hover:border-[#00265C] hover:text-[#00265C] disabled:opacity-60"
+            >
+              {photoSaving ? 'Saving...' : 'Choose Profile Photo'}
+            </button>
+            {photoError ? <p className="mt-[8px] text-[12px] text-[#F04438]">{photoError}</p> : null}
+          </div>
+        </div>
+      </section>
 
       <div className="grid grid-cols-1 gap-[16px] xl:grid-cols-[1.3fr_1fr]">
         <section className="rounded-[24px] bg-white px-[22px] py-[22px] font-syne shadow-[0_8px_24px_rgba(16,24,40,0.06)]">

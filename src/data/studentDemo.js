@@ -1,6 +1,23 @@
 export const AUTH_STORAGE_KEY = 'hostel-markaz-student-auth'
 export const COMPLAINTS_STORAGE_KEY = 'hostel-markaz-student-complaints'
 export const SETTINGS_STORAGE_KEY = 'hostel-markaz-student-settings'
+export const NOTIFICATIONS_STORAGE_KEY = 'hostel-markaz-student-notifications'
+export const PAYMENTS_STORAGE_KEY = 'hostel-markaz-student-payments'
+export const PROFILE_OVERRIDES_STORAGE_KEY = 'hostel-markaz-student-profile-overrides-v1'
+export const CONTACT_REQUESTS_STORAGE_KEY = 'hostel-markaz-student-contact-requests'
+
+export const CONTACT_REQUEST_CATEGORIES = [
+  'Fee Related',
+  'Room Related',
+  'Maintenance',
+  'Noise/Disturbance Complaint',
+  'Personal Issue',
+  'General Inquiry',
+  'Other',
+]
+
+export const CONTACT_REQUEST_STATUSES = ['Pending', 'In Progress', 'Resolved', 'Rejected']
+
 
 /** Demo-only credentials. Replace with real API auth later. */
 export const DEMO_ACCOUNTS = [

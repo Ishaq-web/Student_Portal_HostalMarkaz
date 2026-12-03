@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import AppToast from '../components/common/AppToast'
+import CustomSelect from '../components/common/CustomSelect'
 import SectionList from '../components/common/SectionList'
 import StatusBadge from '../components/common/StatusBadge'
 import { COMPLAINT_CATEGORIES } from '../data/studentDemo'
@@ -93,17 +94,14 @@ export default function Complaints() {
             <label className="mb-[8px] block text-[13px] font-semibold text-[#121212]">
               Category
             </label>
-            <select
-              className={inputClass}
+            <CustomSelect
               value={form.category}
-              onChange={(e) => setForm((prev) => ({ ...prev, category: e.target.value }))}
-            >
-              {COMPLAINT_CATEGORIES.map((category) => (
-                <option key={category} value={category}>
-                  {category}
-                </option>
-              ))}
-            </select>
+              onChange={(value) => setForm((prev) => ({ ...prev, category: value }))}
+              options={COMPLAINT_CATEGORIES}
+              size="lg"
+              fullWidth
+              placeholder="Select category"
+            />
             {errors.category ? (
               <p className="mt-[6px] text-[12px] text-[#F04438]">{errors.category}</p>
             ) : null}

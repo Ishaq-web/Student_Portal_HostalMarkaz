@@ -2,13 +2,16 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { APP_ROUTES } from '../constants/navigation'
 import AuthLayout from '../layouts/AuthLayout'
 import StudentLayout from '../layouts/StudentLayout'
-import Complaints from '../pages/Complaints'
+import Announcements from '../pages/Announcements'
+import ContactAdmin from '../pages/ContactAdmin'
 import Dashboard from '../pages/Dashboard'
-import Fees from '../pages/Fees'
+import Dues from '../pages/Dues'
 import FirstLogin from '../pages/FirstLogin'
 import ForgotPassword from '../pages/ForgotPassword'
 import Login from '../pages/Login'
+import MyRequests from '../pages/MyRequests'
 import Notifications from '../pages/Notifications'
+import PaymentHistory from '../pages/PaymentHistory'
 import Profile from '../pages/Profile'
 import ResetPassword from '../pages/ResetPassword'
 import Room from '../pages/Room'
@@ -30,8 +33,13 @@ export default function AppRoutes() {
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="profile" element={<Profile />} />
         <Route path="room" element={<Room />} />
-        <Route path="fees" element={<Fees />} />
-        <Route path="complaints" element={<Complaints />} />
+        <Route path="dues" element={<Dues />} />
+        <Route path="payments" element={<PaymentHistory />} />
+        <Route path="fees" element={<Navigate to={APP_ROUTES.dues} replace />} />
+        <Route path="announcements" element={<Announcements />} />
+        <Route path="contact-admin" element={<ContactAdmin />} />
+        <Route path="requests" element={<MyRequests />} />
+        <Route path="complaints" element={<Navigate to={APP_ROUTES.requests} replace />} />
         <Route path="notifications" element={<Notifications />} />
         <Route path="settings" element={<Settings />} />
       </Route>
